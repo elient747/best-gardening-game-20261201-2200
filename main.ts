@@ -13,6 +13,11 @@
 // Sproutkeeper itself is an original gardening game: plant seeds, water
 // the beds, shoo the snails, and harvest before crops wilt, across four
 // seasons that each favour one crop.
+//
+// Revision pass (separate session): the guards here go further than the
+// build's — every game module must be a real file, and the MIT licence
+// text must be present — so a half-copied entry fails loudly here
+// instead of deep inside the grader.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -116,12 +121,39 @@ if (!existsSync(SHOTS_PATH) || statSync(SHOTS_PATH).size < 256) {
 }
 if (process.exitCode === 1) process.exit(1);
 
+// The game is eight small modules, each doing one job (audio, config,
+// input, main, random, render, shots, world): a missing or stub module
+// means the shipped game is incomplete, so require every one to be a
+// real file, not an empty placeholder.
+const GAME_SRC_MODULES = ['audio', 'config', 'input', 'main', 'random', 'render', 'shots', 'world'];
+const GAME_SRC_MIN_BYTES = 256;
+for (const module of GAME_SRC_MODULES) {
+  const modulePath = join(out, 'game', 'src', `${module}.js`);
+  if (!existsSync(modulePath) || statSync(modulePath).size < GAME_SRC_MIN_BYTES) {
+    const moduleBytes = existsSync(modulePath) ? statSync(modulePath).size : 0;
+    console.error(`main.ts: game/src/${module}.js is missing or only ${moduleBytes} bytes — every game module must be at least ${GAME_SRC_MIN_BYTES} bytes.`);
+    process.exitCode = 1;
+  }
+}
+if (process.exitCode === 1) process.exit(1);
+
 // The submit also refuses a repo whose README lacks the bounty link:
 // check it here so a bad README fails loudly instead of at submission.
 const BOUNTY_URL = 'https://make.fun/bounty/best-gardening-game-20261201-2200';
 const readmePath = join(here, 'README.md');
 if (!existsSync(readmePath) || !readFileSync(readmePath, 'utf8').includes(BOUNTY_URL)) {
   console.error(`main.ts: README.md is missing or does not link the bounty (${BOUNTY_URL}).`);
+  process.exitCode = 1;
+}
+if (process.exitCode === 1) process.exit(1);
+
+// The repo must carry its licence file, and it must be the MIT text the
+// kit ships: the checker's licence gate reads LICENSE itself, so catch a
+// missing or swapped licence here instead of at submission.
+const LICENSE_MARKER = 'MIT License';
+const licensePath = join(here, 'LICENSE');
+if (!existsSync(licensePath) || !readFileSync(licensePath, 'utf8').includes(LICENSE_MARKER)) {
+  console.error(`main.ts: LICENSE is missing or does not contain "${LICENSE_MARKER}" — the repo must ship the MIT licence text.`);
   process.exitCode = 1;
 }
 if (process.exitCode === 1) process.exit(1);
